@@ -20,3 +20,9 @@ describe("Body Fat AI — US Navy", () => {
   it("massa gorda e magra", () => { expect(bodyMasses(80, 20)).toEqual({ fat: 16, lean: 64 }); });
   it("idade", () => { expect(ageFrom("1990-06-15", new Date("2026-06-14T12:00:00"))).toBe(35); });
 });
+
+import { sanitizeRange } from "@/lib/bodyfat";
+describe("faixa exploratória por foto", () => {
+  it("faixa estreita é alargada para 4 pontos", () => { expect(sanitizeRange(20, 21)).toEqual({ low: 18.5, high: 22.5 }); });
+  it("faixa implausível é descartada", () => { expect(sanitizeRange(1, 80)).toBeNull(); expect(sanitizeRange(null, 20)).toBeNull(); });
+});

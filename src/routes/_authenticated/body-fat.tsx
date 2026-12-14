@@ -13,6 +13,7 @@ import {
   KIND_LABEL, NAVY_MARGIN, type BodyFatRecord, type Sex,
 } from "@/lib/bodyfat";
 import { analyzeBodyFat } from "@/lib/bodyfat-ai.functions";
+import { HeroCard, MassCards, VisualBlocks, PhotoCompare, CompositionChart } from "@/components/fit/BodyFatReport";
 
 export const Route = createFileRoute("/_authenticated/body-fat")({
   head: () => ({ meta: [
@@ -58,35 +59,31 @@ function BodyFatPage() {
   return (
     <AppShell>
       <PageHeader title="Body Fat AI" back />
-      <section className="rounded-3xl p-5 text-primary-foreground" style={{ background: "var(--gradient-primary)" }}>
-        <p className="flex items-center gap-2 text-sm font-semibold"><Sparkles className="size-4" /> Composição corporal</p>
-        <p className="mt-1 text-xs opacity-90">Três tipos de resultado, sempre separados: fórmula, bioimpedância e análise visual. Eles não são medições equivalentes.</p>
-        <div className="mt-4 grid grid-cols-3 gap-2">
-          {([["formula", Calculator, "Calcular"], ["bioimpedance", Gauge, "Bioimpedância"], ["visual", Camera, "Fotos + IA"]] as const).map(([k, Icon, l]) => (
-            <button key={k} onClick={() => setOpen(k)} className="flex flex-col items-center gap-1 rounded-2xl bg-background/95 px-2 py-3 text-xs font-semibold text-primary"><Icon className="size-5" />{l}</button>
-          ))}
-        </div>
-      </section>
+      {(() => {
+        const measured = [...list].reverse().find((r) => r.kind !== "visual");
+        const visual = latest("visual");
+        return <>
+          <HeroCard measured={measured} visual={visual} onMeasure={() => setOpen("formula")} />
+          {measured && <MassCards r={measured} />}
+          <div className="mt-4 grid grid-cols-3 gap-2">
+            {([["formula", Calculator, "Medidas"], ["bioimpedance", Gauge, "Bioimpedância"], ["visual", Camera, "Fotos + IA"]] as const).map(([k, Icon, l]) => (
+              <button key={k} onClick={() => setOpen(k)} className="flex flex-col items-center gap-1 rounded-2xl bg-surface px-2 py-3 text-xs font-semibold text-primary transition-transform active:scale-95"><Icon className="size-5" />{l}</button>
+            ))}
+          </div>
+          {visual && <section className="mt-5 rounded-3xl bg-surface p-4"><p className="mb-3 text-xs font-semibold text-primary">{KIND_LABEL.visual} • {fmtDate(visual.assessed_on)}</p><VisualBlocks r={visual} /></section>}
+        </>;
+      })()}
 
-      {list.length === 0 ? (
-        <p className="mt-6 rounded-2xl bg-surface p-6 text-center text-sm text-muted-foreground">Nenhuma avaliação ainda. Escolha uma opção acima para começar.</p>
-      ) : (
+      {list.length > 0 && (
         <>
-          <section className="mt-5 space-y-3">
-            {(["formula", "bioimpedance"] as const).map((k) => { const r = latest(k); if (!r) return null; return <ResultCard key={k} r={r} />; })}
-          </section>
+          <PhotoCompare list={list} urls={photosQ.data ?? {}} />
 
           <section className="mt-5 rounded-3xl bg-surface p-4">
+            <p className="mb-3 font-semibold">Composição corporal</p>
             <div className="grid grid-cols-2 gap-1 rounded-full bg-background p-1">
               {(["formula", "bioimpedance"] as const).map((k) => <button key={k} onClick={() => setSeries(k)} className={`rounded-full py-1.5 text-xs font-medium ${series === k ? "bg-primary text-primary-foreground" : ""}`}>{k === "formula" ? "Fórmula" : "Bioimpedância"}</button>)}
             </div>
-            {chart.length < 2 ? <p className="py-10 text-center text-sm text-muted-foreground">São necessários ao menos 2 registros deste tipo para o gráfico.</p> : (
-              <div className="mt-3 h-48"><ResponsiveContainer width="100%" height="100%">
-                <LineChart data={chart} margin={{ left: -20, right: 8, top: 8 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" /><XAxis dataKey="date" tick={{ fontSize: 10 }} /><YAxis domain={["auto", "auto"]} tick={{ fontSize: 10 }} />
-                  <Tooltip formatter={(v) => [`${fmt(Number(v))}%`, "Gordura"]} /><Line type="monotone" dataKey="value" stroke="var(--primary)" strokeWidth={3} dot={{ r: 4 }} />
-                </LineChart></ResponsiveContainer></div>
-            )}
+            <CompositionChart list={list} kind={series} />
           </section>
 
           <section className="mt-5 rounded-3xl bg-primary-soft p-4">
@@ -109,16 +106,12 @@ function BodyFatPage() {
                 <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
                   <div className="min-w-0">
                     <p className="text-xs font-semibold text-primary">{KIND_LABEL[r.kind as Kind]}</p>
-                    <p className="font-semibold">{fmtDate(r.assessed_on)}{r.body_fat_pct != null && ` • ${fmt(r.body_fat_pct)}%`}</p>
+                    <p className="font-semibold">{fmtDate(r.assessed_on)}{r.body_fat_pct != null && ` • ${fmt(r.body_fat_pct)}%`}{r.visual_range_low != null && r.visual_range_high != null && ` • ${fmt(r.visual_range_low)}–${fmt(r.visual_range_high)}% (não validada)`}</p>
                     <p className="text-xs text-muted-foreground">{r.method}</p>
                   </div>
                   <button aria-label="Excluir registro" onClick={() => { if (confirm("Excluir este registro?")) del.mutate(r); }} className="rounded-full p-2 text-muted-foreground hover:text-destructive"><Trash2 className="size-4" /></button>
                 </div>
-                {r.kind === "visual" && (
-                  <div className="mt-3 grid grid-cols-3 gap-2">{[r.photo_front, r.photo_side, r.photo_back].map((p, i) => { const u = p ? photosQ.data?.[p] : undefined;
-                    return <div key={i} className="aspect-[3/4] overflow-hidden rounded-xl bg-background">{u && <img src={u} alt="Foto da avaliação" className="size-full object-cover" loading="lazy" />}</div>; })}</div>
-                )}
-                {r.ai_analysis && <p className="mt-2 whitespace-pre-line text-sm">{r.ai_analysis}</p>}
+                {r.kind === "visual" && (r.ai_report ? <p className="mt-2 text-xs text-muted-foreground">{(r.ai_report as { summary?: string }).summary}</p> : r.ai_analysis && <p className="mt-2 line-clamp-3 text-xs text-muted-foreground">{r.ai_analysis}</p>)}
                 {r.notes && <p className="mt-2 text-xs text-muted-foreground">Obs.: {r.notes}</p>}
               </li>
             ))}
@@ -135,23 +128,6 @@ function BodyFatPage() {
         </SheetContent>
       </Sheet>
     </AppShell>
-  );
-}
-
-function ResultCard({ r }: { r: BodyFatRecord }) {
-  return (
-    <div className="rounded-2xl bg-surface p-4">
-      <p className="text-xs font-semibold text-primary">{KIND_LABEL[r.kind as Kind]} • {fmtDate(r.assessed_on)}</p>
-      <p className="mt-1 text-3xl font-bold">{fmt(r.body_fat_pct!)}%</p>
-      <div className="mt-3 grid grid-cols-3 gap-2 text-center text-xs">
-        <div className="rounded-xl bg-background p-2"><p className="text-muted-foreground">Peso</p><p className="font-semibold">{r.weight_kg != null ? `${fmt(r.weight_kg)} kg` : "—"}</p></div>
-        <div className="rounded-xl bg-background p-2"><p className="text-muted-foreground">Massa gorda</p><p className="font-semibold">{r.fat_mass_kg != null ? `${fmt(r.fat_mass_kg)} kg` : "—"}</p></div>
-        <div className="rounded-xl bg-background p-2"><p className="text-muted-foreground">Massa magra</p><p className="font-semibold">{r.lean_mass_kg != null ? `${fmt(r.lean_mass_kg)} kg` : "—"}</p></div>
-      </div>
-      <p className="mt-3 text-xs"><span className="font-medium">Método:</span> {r.method}</p>
-      {r.kind === "formula" && <p className="text-xs text-muted-foreground">Dados: altura {r.height_cm} cm, pescoço {r.neck_cm} cm, cintura {r.waist_cm} cm{r.hip_cm ? `, quadril ${r.hip_cm} cm` : ""}{r.sex ? `, ${r.sex === "male" ? "masculino" : "feminino"}` : ""}{r.age_years ? `, ${r.age_years} anos` : ""}</p>}
-      {r.reliability && <p className="mt-2 flex gap-1.5 text-xs text-muted-foreground"><Info className="mt-0.5 size-3.5 shrink-0" />{r.reliability}</p>}
-    </div>
   );
 }
 
@@ -272,7 +248,7 @@ function VisualForm({ consented, onDone }: { consented: boolean; onDone: () => v
       await createBodyFat({
         kind: "visual", method: "Análise visual qualitativa por IA (sem percentual)", ai_analysis: res.text,
         photo_front: up.front ?? null, photo_side: up.side ?? null, photo_back: up.back ?? null,
-        reliability: "Fotos comuns não medem gordura corporal; esta é apenas uma descrição visual.",
+        reliability: "Fotos comuns não medem gordura corporal: baixa confiança. Qualquer faixa mostrada é exploratória e não validada.",
       });
     },
     onSuccess: done,
@@ -281,7 +257,7 @@ function VisualForm({ consented, onDone }: { consented: boolean; onDone: () => v
   const n = Object.keys(files).length;
   return (
     <div className="space-y-4 px-4 pb-6">
-      <p className="text-xs text-muted-foreground">A IA descreve o que é visível. Ela não calcula percentual de gordura por foto.</p>
+      <p className="text-xs text-muted-foreground">A IA descreve o que é visível e pode sugerir uma faixa exploratória, não validada. Foto não mede percentual de gordura.</p>
       <div className="grid grid-cols-3 gap-2">
         {poses.map((p) => (
           <label key={p.key} className="flex aspect-[3/4] cursor-pointer flex-col items-center justify-center gap-1 overflow-hidden rounded-xl border-2 border-dashed border-border bg-background text-xs font-medium">

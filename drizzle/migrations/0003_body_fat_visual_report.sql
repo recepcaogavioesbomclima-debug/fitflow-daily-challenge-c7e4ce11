@@ -1,0 +1,2 @@
+ALTER TABLE public.body_fat_records ADD COLUMN ai_report jsonb, ADD COLUMN visual_range_low numeric(4,1), ADD COLUMN visual_range_high numeric(4,1);
+ALTER TABLE public.body_fat_records ADD CONSTRAINT body_fat_visual_range_only_visual CHECK ((visual_range_low IS NULL AND visual_range_high IS NULL) OR (kind = 'visual' AND visual_range_low < visual_range_high));

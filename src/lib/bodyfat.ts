@@ -76,3 +76,26 @@ export async function deleteBodyFat(r: BodyFatRecord) {
   const paths = [r.photo_front, r.photo_side, r.photo_back].filter((p): p is string => !!p);
   if (paths.length) await supabase.storage.from("body-photos").remove(paths);
 }
+
+export type Level = "baixa" | "moderada" | "alta";
+export type VisualReport = {
+  is_body: boolean;
+  summary: string;
+  fat_distribution: { level: Level; note: string };
+  muscle_definition: { level: Level; note: string };
+  symmetry: { level: Level; note: string };
+  highlights: string[];
+  evolution: string | null;
+  range_low: number | null;
+  range_high: number | null;
+};
+
+/** Keeps a photo-only exploratory range only when plausible and wide enough to not fake precision (≥4 points). */
+export function sanitizeRange(low: number | null, high: number | null) {
+  if (low == null || high == null || !Number.isFinite(low) || !Number.isFinite(high)) return null;
+  if (low < 3 || high > 60 || high <= low) return null;
+  if (high - low < 4) { const mid = (low + high) / 2; return { low: Math.round((mid - 2) * 10) / 10, high: Math.round((mid + 2) * 10) / 10 }; }
+  return { low: Math.round(low * 10) / 10, high: Math.round(high * 10) / 10 };
+}
+
+export const LEVEL_PCT: Record<Level, number> = { baixa: 33, moderada: 66, alta: 100 };

@@ -79,6 +79,7 @@ export type Database = {
         Row: {
           age_years: number | null
           ai_analysis: string | null
+          ai_report: Json | null
           assessed_on: string
           body_fat_pct: number | null
           created_at: string
@@ -99,6 +100,8 @@ export type Database = {
           reliability: string | null
           sex: string | null
           user_id: string
+          visual_range_high: number | null
+          visual_range_low: number | null
           waist_cm: number | null
           weight_kg: number | null
         }
@@ -106,6 +109,7 @@ export type Database = {
         Insert: {
           age_years?: number | null
           ai_analysis?: string | null
+          ai_report?: Json | null
           assessed_on?: string
           body_fat_pct?: number | null
           created_at?: string
@@ -126,12 +130,15 @@ export type Database = {
           reliability?: string | null
           sex?: string | null
           user_id?: string
+          visual_range_high?: number | null
+          visual_range_low?: number | null
           waist_cm?: number | null
           weight_kg?: number | null
         }
         Update: {
           age_years?: number | null
           ai_analysis?: string | null
+          ai_report?: Json | null
           assessed_on?: string
           body_fat_pct?: number | null
           created_at?: string
@@ -152,6 +159,8 @@ export type Database = {
           reliability?: string | null
           sex?: string | null
           user_id?: string
+          visual_range_high?: number | null
+          visual_range_low?: number | null
           waist_cm?: number | null
           weight_kg?: number | null
         }
