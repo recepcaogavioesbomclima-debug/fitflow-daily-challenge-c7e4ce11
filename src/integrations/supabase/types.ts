@@ -75,33 +75,121 @@ export type Database = {
         }
         Relationships: []
       }
+      body_fat_records: {
+        Row: {
+          age_years: number | null
+          ai_analysis: string | null
+          assessed_on: string
+          body_fat_pct: number | null
+          created_at: string
+          device: string | null
+          fat_mass_kg: number | null
+          height_cm: number | null
+          hip_cm: number | null
+          id: string
+          kind: string
+          lean_mass_kg: number | null
+          method: string
+          neck_cm: number | null
+          notes: string | null
+          photo_back: string | null
+          photo_front: string | null
+          photo_side: string | null
+          recorded_by: string | null
+          reliability: string | null
+          sex: string | null
+          user_id: string
+          waist_cm: number | null
+          weight_kg: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          age_years?: number | null
+          ai_analysis?: string | null
+          assessed_on?: string
+          body_fat_pct?: number | null
+          created_at?: string
+          device?: string | null
+          fat_mass_kg?: number | null
+          height_cm?: number | null
+          hip_cm?: number | null
+          id?: string
+          kind: string
+          lean_mass_kg?: number | null
+          method: string
+          neck_cm?: number | null
+          notes?: string | null
+          photo_back?: string | null
+          photo_front?: string | null
+          photo_side?: string | null
+          recorded_by?: string | null
+          reliability?: string | null
+          sex?: string | null
+          user_id?: string
+          waist_cm?: number | null
+          weight_kg?: number | null
+        }
+        Update: {
+          age_years?: number | null
+          ai_analysis?: string | null
+          assessed_on?: string
+          body_fat_pct?: number | null
+          created_at?: string
+          device?: string | null
+          fat_mass_kg?: number | null
+          height_cm?: number | null
+          hip_cm?: number | null
+          id?: string
+          kind?: string
+          lean_mass_kg?: number | null
+          method?: string
+          neck_cm?: number | null
+          notes?: string | null
+          photo_back?: string | null
+          photo_front?: string | null
+          photo_side?: string | null
+          recorded_by?: string | null
+          reliability?: string | null
+          sex?: string | null
+          user_id?: string
+          waist_cm?: number | null
+          weight_kg?: number | null
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
+          birth_date: string | null
           body_consent_at: string | null
           created_at: string
           full_name: string | null
           goal: string | null
           height_cm: number | null
           id: string
+          sex: string | null
           updated_at: string
         }
         ComputedFields: never
         Insert: {
+          birth_date?: string | null
           body_consent_at?: string | null
           created_at?: string
           full_name?: string | null
           goal?: string | null
           height_cm?: number | null
           id: string
+          sex?: string | null
           updated_at?: string
         }
         Update: {
+          birth_date?: string | null
           body_consent_at?: string | null
           created_at?: string
           full_name?: string | null
           goal?: string | null
           height_cm?: number | null
           id?: string
+          sex?: string | null
           updated_at?: string
         }
         Relationships: []

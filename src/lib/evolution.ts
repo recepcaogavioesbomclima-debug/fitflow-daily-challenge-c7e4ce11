@@ -21,7 +21,7 @@ export async function fetchProfile(): Promise<Profile | null> {
   return data;
 }
 
-export async function updateProfile(patch: Partial<Pick<Profile, "full_name" | "height_cm" | "goal" | "body_consent_at">>) {
+export async function updateProfile(patch: Partial<Pick<Profile, "full_name" | "height_cm" | "goal" | "body_consent_at" | "sex" | "birth_date">>) {
   const id = await currentUserId();
   const { error } = await supabase.from("profiles").upsert({ id, ...patch, updated_at: new Date().toISOString() });
   if (error) throw error;

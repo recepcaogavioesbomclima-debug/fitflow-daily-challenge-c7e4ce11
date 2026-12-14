@@ -16,6 +16,7 @@ import { Route as NutricaoRouteImport } from './routes/nutricao'
 import { Route as ProgressoRouteImport } from './routes/progresso'
 import { Route as TreinoAoVivoRouteImport } from './routes/treino-ao-vivo'
 import { Route as TreinosRouteImport } from './routes/treinos'
+import { Route as AuthenticatedBodyFatRouteImport } from './routes/_authenticated/body-fat'
 import { Route as AuthenticatedEvolucaoRouteImport } from './routes/_authenticated/evolucao'
 import { Route as AuthenticatedPerfilRouteImport } from './routes/_authenticated/perfil'
 
@@ -53,6 +54,11 @@ const TreinosRoute = TreinosRouteImport.update({
   path: '/treinos',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedBodyFatRoute = AuthenticatedBodyFatRouteImport.update({
+  id: '/body-fat',
+  path: '/body-fat',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedEvolucaoRoute = AuthenticatedEvolucaoRouteImport.update({
   id: '/evolucao',
   path: '/evolucao',
@@ -71,6 +77,7 @@ export interface FileRoutesByFullPath {
   '/progresso': typeof ProgressoRoute
   '/treino-ao-vivo': typeof TreinoAoVivoRoute
   '/treinos': typeof TreinosRoute
+  '/body-fat': typeof AuthenticatedBodyFatRoute
   '/evolucao': typeof AuthenticatedEvolucaoRoute
   '/perfil': typeof AuthenticatedPerfilRoute
 }
@@ -81,6 +88,7 @@ export interface FileRoutesByTo {
   '/progresso': typeof ProgressoRoute
   '/treino-ao-vivo': typeof TreinoAoVivoRoute
   '/treinos': typeof TreinosRoute
+  '/body-fat': typeof AuthenticatedBodyFatRoute
   '/evolucao': typeof AuthenticatedEvolucaoRoute
   '/perfil': typeof AuthenticatedPerfilRoute
 }
@@ -93,6 +101,7 @@ export interface FileRoutesById {
   '/progresso': typeof ProgressoRoute
   '/treino-ao-vivo': typeof TreinoAoVivoRoute
   '/treinos': typeof TreinosRoute
+  '/_authenticated/body-fat': typeof AuthenticatedBodyFatRoute
   '/_authenticated/evolucao': typeof AuthenticatedEvolucaoRoute
   '/_authenticated/perfil': typeof AuthenticatedPerfilRoute
 }
@@ -105,6 +114,7 @@ export interface FileRouteTypes {
     | '/progresso'
     | '/treino-ao-vivo'
     | '/treinos'
+    | '/body-fat'
     | '/evolucao'
     | '/perfil'
   fileRoutesByTo: FileRoutesByTo
@@ -115,6 +125,7 @@ export interface FileRouteTypes {
     | '/progresso'
     | '/treino-ao-vivo'
     | '/treinos'
+    | '/body-fat'
     | '/evolucao'
     | '/perfil'
   id:
@@ -126,6 +137,7 @@ export interface FileRouteTypes {
     | '/progresso'
     | '/treino-ao-vivo'
     | '/treinos'
+    | '/_authenticated/body-fat'
     | '/_authenticated/evolucao'
     | '/_authenticated/perfil'
   fileRoutesById: FileRoutesById
@@ -191,6 +203,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TreinosRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated/body-fat': {
+      id: '/_authenticated/body-fat'
+      path: '/body-fat'
+      fullPath: '/body-fat'
+      preLoaderRoute: typeof AuthenticatedBodyFatRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/evolucao': {
       id: '/_authenticated/evolucao'
       path: '/evolucao'
@@ -209,11 +228,13 @@ declare module '@tanstack/react-router' {
 }
 
 interface AuthenticatedRouteRouteChildren {
+  AuthenticatedBodyFatRoute: typeof AuthenticatedBodyFatRoute
   AuthenticatedEvolucaoRoute: typeof AuthenticatedEvolucaoRoute
   AuthenticatedPerfilRoute: typeof AuthenticatedPerfilRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedBodyFatRoute: AuthenticatedBodyFatRoute,
   AuthenticatedEvolucaoRoute: AuthenticatedEvolucaoRoute,
   AuthenticatedPerfilRoute: AuthenticatedPerfilRoute,
 }

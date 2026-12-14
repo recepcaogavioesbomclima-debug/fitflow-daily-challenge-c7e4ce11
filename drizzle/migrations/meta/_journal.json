@@ -15,6 +15,13 @@
       "when": 1797281184566,
       "tag": "0001_fotos_corporais_privadas",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797281951896,
+      "tag": "0002_body_fat_ai",
+      "breakpoints": true
     }
   ]
 }

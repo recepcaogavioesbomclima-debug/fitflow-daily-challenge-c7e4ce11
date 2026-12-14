@@ -1,7 +1,7 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, Camera, ShieldCheck, Trash2, TrendingDown, TrendingUp, Info, Loader2, ImageOff } from "lucide-react";
+import { Plus, Camera, ShieldCheck, Trash2, TrendingDown, TrendingUp, Info, Loader2, ImageOff, Sparkles } from "lucide-react";
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from "recharts";
 import { toast } from "sonner";
 import { AppShell, PageHeader } from "@/components/fit/AppShell";
@@ -76,6 +76,10 @@ function EvolucaoPage() {
         <button aria-label="Nova avaliação" onClick={() => setOpen(true)} className="flex size-10 items-center justify-center rounded-full bg-primary text-primary-foreground"><Plus className="size-5" /></button>
       } />
 
+      <Link to="/body-fat" className="mb-4 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 rounded-2xl bg-primary-soft p-4">
+        <Sparkles className="size-6 text-primary" />
+        <span className="min-w-0"><span className="block font-semibold">Body Fat AI</span><span className="block text-xs text-muted-foreground">Percentual de gordura por fórmula, bioimpedância e análise visual</span></span>
+      </Link>
       {list.length === 0 ? (
         <section className="rounded-3xl p-6 text-center text-primary-foreground" style={{ background: "var(--gradient-primary)" }}>
           <Camera className="mx-auto size-10 opacity-90" />
