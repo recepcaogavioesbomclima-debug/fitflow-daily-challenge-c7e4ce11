@@ -28,3 +28,10 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+## Project rules
+- Mobile-first screens wrap in `src/components/fit/AppShell.tsx` (max-w-md column + bottom nav) — keeps the phone-app look from the reference image consistent.
+- Sample exercise data lives in `src/lib/fit-data.ts` until a database exists — single place to swap for real data.
+- Signed-in screens live under `src/routes/_authenticated/` (client-only gate, Google sign-in at `/auth`) — session is in browser storage.
+- Student data is read/written from the browser via the Cloud client with per-user RLS; helpers in `src/lib/evolution.ts` — one place for queries.
+- Body photos go to the private `body-photos` bucket under `<user_id>/...`, shown only via 1h signed URLs — health data (LGPD).
+- Never show sample numbers as if they were the student's: empty states instead — product rule from the brief.
