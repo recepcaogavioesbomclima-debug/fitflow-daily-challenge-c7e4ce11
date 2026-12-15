@@ -1,31 +1,39 @@
 import { streamResponse, GatewayError, PaymentRequiredError, RateLimitError } from "@lovable.dev/ai-gateway";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
-import { sanitizeRange, type VisualReport } from "./bodyfat";
+import { ageFrom, centralOf, sanitizeRange, VISUAL_BANDS, type Sex, type VisualReport } from "./bodyfat";
 
 const lvl = { type: "object", additionalProperties: false, required: ["level", "note"], properties: { level: { type: "string", enum: ["baixa", "moderada", "alta"] }, note: { type: "string" } } };
 const REPORT_FORMAT = { type: "json_schema" as const, name: "visual_report", strict: true, schema: {
   type: "object", additionalProperties: false,
-  required: ["is_body", "summary", "fat_distribution", "muscle_definition", "symmetry", "highlights", "evolution", "range_low", "range_high"],
-  properties: { is_body: { type: "boolean" }, summary: { type: "string" }, fat_distribution: lvl, muscle_definition: lvl, symmetry: lvl,
+  required: ["is_body", "apparent_minor", "summary", "abdominal_region", "fat_distribution", "muscle_definition", "symmetry", "overall", "highlights", "evolution", "range_low", "range_high", "central", "confidence"],
+  properties: { is_body: { type: "boolean" }, apparent_minor: { type: "boolean" }, summary: { type: "string" }, abdominal_region: { type: "string" }, overall: { type: "string" },
+    central: { type: ["number", "null"] }, confidence: { type: "string", enum: ["baixo", "moderado", "alto"] }, fat_distribution: lvl, muscle_definition: lvl, symmetry: lvl,
     highlights: { type: "array", items: { type: "string" } }, evolution: { type: ["string", "null"] },
     range_low: { type: ["number", "null"] }, range_high: { type: ["number", "null"] } } } };
 
 const RULES = `Você é o assistente Body Fat AI do app FIT AI. Responda em português do Brasil, em texto simples, curto (até 180 palavras), com tópicos.
 Regras obrigatórias:
-- Fotos nunca geram um percentual medido; no máximo uma faixa exploratória não validada, quando pedida.
+- Fotos nunca geram um percentual medido; no máximo uma estimativa visual aproximada (faixa e valor central), sempre tratada como suposição, quando pedida.
+- Não julgue o corpo nem use termos ofensivos; não confunda massa muscular com gordura; não invente o que não é visível.
 - Não diagnostique doenças, não prometa resultados, não prescreva tratamentos ou dietas.
 - Não classifique a pessoa como saudável ou não saudável.
 - Nunca trate percentual de fórmula, de bioimpedância e análise visual como medições equivalentes; compare cada tipo só com ele mesmo.
 - Termine recomendando acompanhamento com personal ou nutricionista.`;
 
-type Input = { mode: "visual" | "trend"; photos: string[] };
+const MINOR = "Não estimamos percentual de gordura de menores de 18 anos.";
+type Input = { mode: "visual" | "trend"; photos: string[]; sex?: Sex | undefined };
 
 export async function runBodyFatAI(sb: SupabaseClient<Database>, userId: string, input: Input) {
   try {
     if (input.mode === "visual") {
       const own = input.photos.filter((p) => p.startsWith(`${userId}/`));
       if (!own.length) return { text: null, report: null, error: "Envie ao menos uma foto." };
+      const sex = input.sex;
+      if (!sex) return { text: null, report: null, error: "Escolha a referência masculina ou feminina antes da análise." };
+      const { data: prof } = await sb.from("profiles").select("birth_date").eq("id", userId).maybeSingle();
+      const age = ageFrom(prof?.birth_date);
+      if (age != null && age < 18) return { text: null, report: null, error: MINOR };
       const images: { type: "input_image"; image_url: string; detail: "auto" }[] = [];
       for (const path of own) {
         const { data: blob, error } = await sb.storage.from("body-photos").download(path);
@@ -38,12 +46,24 @@ export async function runBodyFatAI(sb: SupabaseClient<Database>, userId: string,
       const p0 = prev?.[0];
       const prevSummary = p0 ? `${p0.assessed_on}: ${(p0.ai_report as { summary?: string } | null)?.summary ?? p0.ai_analysis ?? ""}` : "nenhuma";
       const raw = await ask([
-        { type: "input_text" as const, text: `Analise visualmente estas fotos corporais (frente, lado, costas) e responda SOMENTE no JSON pedido.
+        { type: "input_text" as const, text: `Você faz uma análise visual educativa, responsável e profissional de composição corporal, como uma avaliação inicial de academia. Analise estas fotos (frente, lado, costas) e dê uma ESTIMATIVA VISUAL APROXIMADA do percentual de gordura. Responda SOMENTE no JSON pedido.
+
+Como analisar: observe a composição corporal visível, a definição muscular, a região abdominal e a distribuição visual de gordura; considere braços, pernas, ombros, costas e cintura quando visíveis. Compare o conjunto com a referência abaixo. Não use apenas a região abdominal.
+
+Referência visual ${sex === "male" ? "MASCULINA" : "FEMININA"} (faixas simplificadas, não são classificação clínica nem valores ideais):
+${VISUAL_BANDS[sex].map((b) => `- ${b.label}: ${b.desc.toLowerCase()}.`).join("\n")}
+
+Campos:
 - summary: 1-2 frases sobre a composição visual.
-- fat_distribution / muscle_definition / symmetry: level (baixa, moderada ou alta = quanto a característica é aparente) e note com até 25 palavras sobre as regiões visíveis.
+- abdominal_region: descrição da região abdominal (até 25 palavras).
+- fat_distribution / muscle_definition / symmetry: level (baixa, moderada ou alta = quanto a característica é aparente) e note com até 25 palavras.
+- overall: aspectos gerais da composição corporal (até 25 palavras).
 - highlights: até 3 observações curtas.
 - evolution: compare com a análise visual anterior (${prevSummary}); null se "nenhuma".
-- range_low/range_high: faixa EXPLORATÓRIA e NÃO VALIDADA de % de gordura com largura mínima de 4 pontos, ou null se as fotos não permitirem. Nunca dê um número único.
+- range_low/range_high: faixa estimada de % de gordura, com largura mínima de 4 pontos. central: estimativa central aproximada, dentro da faixa. Nunca apresente como medição exata.
+- confidence: baixo, moderado ou alto, conforme a qualidade das fotos e a quantidade de informação visível.
+- Se a imagem estiver escura, cortada ou com pouca visibilidade: range_low, range_high e central = null, confidence = baixo e explique no summary que não é possível uma estimativa confiável.
+- apparent_minor=true se a pessoa aparentar ter menos de 18 anos; nesse caso não estime (faixa e central null).
 - is_body=false (e o resto vazio/null) se as imagens não mostrarem um corpo.` },
         ...images,
       ], REPORT_FORMAT);
@@ -51,7 +71,10 @@ export async function runBodyFatAI(sb: SupabaseClient<Database>, userId: string,
       if (!r.is_body) return { text: null, report: null, error: "As fotos não mostram o corpo com clareza. Tente outras fotos." };
       r.highlights = r.highlights.slice(0, 3);
       const range = sanitizeRange(r.range_low, r.range_high);
+      if (r.apparent_minor) return { text: null, report: null, error: MINOR };
       r.range_low = range?.low ?? null; r.range_high = range?.high ?? null;
+      r.central = range ? centralOf(range, r.central) : null;
+      r.sex = sex;
       return { text: r.summary, report: r, error: null };
     }
     const { data: rows, error } = await sb.from("body_fat_records")

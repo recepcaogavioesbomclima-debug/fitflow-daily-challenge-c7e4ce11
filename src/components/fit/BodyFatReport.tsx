@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Activity, BarChart3, Dumbbell, Expand, Flame, Info, Scale, ShieldAlert, Sparkles, Star, TrendingUp, Layers } from "lucide-react";
 import { Bar, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { KIND_LABEL, LEVEL_PCT, type BodyFatRecord, type Level, type VisualReport } from "@/lib/bodyfat";
+import { KIND_LABEL, LEVEL_PCT, VISUAL_BANDS, VISUAL_WARNING, visualBandIndex, type BodyFatRecord, type Confidence as ConfLevel, type Level, type VisualReport } from "@/lib/bodyfat";
 
 const fmtDate = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("pt-BR", { day: "2-digit", month: "short", year: "numeric" });
 const fmt = (n: number) => n.toLocaleString("pt-BR", { maximumFractionDigits: 1 });
@@ -27,12 +27,14 @@ function Ring({ value, max = 50, size = 168, label, dashed }: { value: number; m
 }
 
 const CONF = { formula: { label: "Confiança moderada", bars: 2 }, bioimpedance: { label: "Confiança moderada", bars: 2 }, visual: { label: "Baixa confiança", bars: 1 } } as const;
-function Confidence({ kind }: { kind: keyof typeof CONF }) {
-  const c = CONF[kind];
+const VCONF: Record<ConfLevel, { label: string; bars: number }> = { baixo: { label: "Confiança baixa", bars: 1 }, moderado: { label: "Confiança moderada", bars: 2 }, alto: { label: "Confiança alta", bars: 3 } };
+function Confidence({ kind, level }: { kind: keyof typeof CONF; level?: ConfLevel | undefined }) {
+  const c = level ? VCONF[level] : CONF[kind];
   return <span className="inline-flex items-center gap-1.5 text-xs">{[1, 2, 3].map((i) => <span key={i} className={`h-2.5 w-1.5 rounded-full ${i <= c.bars ? "bg-current" : "bg-current opacity-25"}`} />)}{c.label}</span>;
 }
 
 export function HeroCard({ measured, visual, onMeasure }: { measured: BodyFatRecord | undefined; visual: BodyFatRecord | undefined; onMeasure: () => void }) {
+  const vrep = visual ? reportOf(visual) : null;
   const range = visual?.visual_range_low != null && visual.visual_range_high != null ? { low: visual.visual_range_low, high: visual.visual_range_high } : null;
   return (
     <section className="animate-in fade-in slide-in-from-bottom-2 rounded-[2rem] p-5 text-primary-foreground shadow-xl duration-500" style={{ background: "var(--gradient-primary)" }}>
@@ -53,8 +55,9 @@ export function HeroCard({ measured, visual, onMeasure }: { measured: BodyFatRec
           <Ring value={0} dashed label={`${fmt(range.low)}–${fmt(range.high)}%`} size={140} />
           <div className="min-w-0 space-y-2 text-sm">
             <p className="inline-flex items-center gap-1 rounded-full bg-background/20 px-2 py-0.5 text-[11px] font-bold uppercase"><ShieldAlert className="size-3.5" /> Não validada</p>
-            <p className="text-xs opacity-90">Faixa exploratória pela análise visual das fotos. Não é uma medição.</p>
-            <Confidence kind="visual" />
+            {vrep?.central != null && <p className="font-semibold leading-tight">Estimativa central: aprox. {fmt(vrep.central)}%</p>}
+            <p className="text-xs opacity-90">Suposição pela análise visual das fotos. Não é uma medição.</p>
+            <Confidence kind="visual" level={vrep?.confidence} />
             <p className="text-xs opacity-80">{fmtDate(visual!.assessed_on)}</p>
           </div>
         </div>
@@ -107,9 +110,40 @@ function LevelBar({ level }: { level: Level }) {
   );
 }
 
+/** Estimate card for the photo analysis: range, central guess and the reference scale for the chosen sex. */
+function VisualEstimate({ rep }: { rep: VisualReport }) {
+  if (!rep.sex) return null;
+  const bands = VISUAL_BANDS[rep.sex];
+  const active = rep.central != null ? visualBandIndex(rep.sex, rep.central) : -1;
+  return (
+    <div className="rounded-2xl bg-background p-4">
+      <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider"><BarChart3 className="size-4 text-primary" /> Estimativa visual</p>
+      {rep.range_low != null && rep.range_high != null && rep.central != null ? (
+        <dl className="mt-2 space-y-1 text-sm">
+          <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Percentual estimado</dt><dd className="font-bold">{fmt(rep.range_low)}% a {fmt(rep.range_high)}%</dd></div>
+          <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Estimativa central</dt><dd className="font-bold">aprox. {fmt(rep.central)}%</dd></div>
+          <div className="flex justify-between gap-3"><dt className="shrink-0 text-muted-foreground">Classificação visual</dt><dd className="text-right font-semibold">{bands[active]?.desc}</dd></div>
+          {rep.confidence && <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Nível de confiança</dt><dd className="font-semibold capitalize">{rep.confidence}</dd></div>}
+        </dl>
+      ) : <p className="mt-2 text-sm">Não foi possível fazer uma estimativa confiável com estas fotos. Tente fotos mais claras, de corpo inteiro.</p>}
+      <p className="mt-4 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Referência visual — {rep.sex === "male" ? "homens" : "mulheres"}</p>
+      <ol className="mt-2 grid grid-cols-4 gap-1.5">
+        {bands.map((b, i) => (
+          <li key={b.label} aria-current={i === active} className={`rounded-xl px-1.5 py-2 text-center ${i === active ? "bg-primary text-primary-foreground shadow-md" : "bg-primary-soft"}`}>
+            <p className="text-xs font-extrabold leading-tight">{b.label}</p>
+            <p className={`mt-1 text-[9px] leading-tight ${i === active ? "opacity-90" : "text-muted-foreground"}`}>{b.desc}</p>
+          </li>
+        ))}
+      </ol>
+      <p className="mt-2 text-[10px] text-muted-foreground">Faixas visuais simplificadas para adultos. Não são classificação clínica nem valores ideais.</p>
+    </div>
+  );
+}
+
 export function VisualBlocks({ r }: { r: BodyFatRecord }) {
   const rep = reportOf(r);
   if (!rep) return r.ai_analysis ? <p className="mt-2 whitespace-pre-line text-sm">{r.ai_analysis}</p> : null;
+  const texts = [{ title: "Região abdominal", t: rep.abdominal_region }, { title: "Aspectos gerais", t: rep.overall }].filter((x) => x.t);
   const blocks = [
     { icon: Layers, title: "Distribuição de gordura", d: rep.fat_distribution },
     { icon: Dumbbell, title: "Definição muscular", d: rep.muscle_definition },
@@ -121,6 +155,13 @@ export function VisualBlocks({ r }: { r: BodyFatRecord }) {
         <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-primary"><Sparkles className="size-4" /> Análise corporal</p>
         <p className="mt-1.5 text-sm">{rep.summary}</p>
       </div>
+      <VisualEstimate rep={rep} />
+      {texts.map((x) => (
+        <div key={x.title} className="rounded-2xl bg-background p-4">
+          <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider"><Scale className="size-4 text-primary" />{x.title}</p>
+          <p className="mt-1.5 text-xs text-muted-foreground">{x.t}</p>
+        </div>
+      ))}
       <div className="grid gap-3 sm:grid-cols-3">
         {blocks.map(({ icon: Icon, title, d }) => (
           <div key={title} className="rounded-2xl bg-background p-4">
@@ -141,7 +182,7 @@ export function VisualBlocks({ r }: { r: BodyFatRecord }) {
         <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider"><TrendingUp className="size-4 text-primary" /> Evolução</p>
         <p className="mt-1.5 text-xs text-muted-foreground">{rep.evolution ?? "Primeira análise visual. A comparação aparece a partir da próxima."}</p>
       </div>
-      <p className="text-[11px] text-muted-foreground">Observação visual por IA. Não é medição nem diagnóstico; luz, postura e ângulo alteram a impressão.</p>
+      <p className="flex gap-2 rounded-2xl border border-primary/30 bg-background p-3 text-[11px] leading-relaxed"><ShieldAlert className="mt-0.5 size-4 shrink-0 text-primary" /><span>{VISUAL_WARNING}</span></p>
     </div>
   );
 }

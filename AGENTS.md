@@ -35,5 +35,5 @@ use the editor.
 - Student data is read/written from the browser via the Cloud client with per-user RLS; helpers in `src/lib/evolution.ts` — one place for queries.
 - Body photos go to the private `body-photos` bucket under `<user_id>/...`, shown only via 1h signed URLs — health data (LGPD).
 - Never show sample numbers as if they were the student's: empty states instead — product rule from the brief.
-- Body Fat AI results live in `body_fat_records` with `kind` formula | bioimpedance | visual; never chart or compare across kinds, and `visual` rows never hold body_fat_pct (DB check); photo-only exploratory ranges go in visual_range_low/high + ai_report jsonb — brief forbids mixing methods.
+- Body Fat AI results live in `body_fat_records` with `kind` formula | bioimpedance | visual; never chart or compare across kinds, and `visual` rows never hold body_fat_pct (DB check); photo-only estimates (range, central guess, confidence, reference sex) go in visual_range_low/high + ai_report jsonb; the reference bands are `VISUAL_BANDS` in `src/lib/bodyfat.ts` — brief forbids mixing methods.
 - Body-fat formulas are pure functions in `src/lib/bodyfat.ts` (tested in `src/test/bodyfat.test.ts`); AI text via server fn `src/lib/bodyfat-ai.functions.ts` (auth middleware, photos signed server-side with the user's own client).

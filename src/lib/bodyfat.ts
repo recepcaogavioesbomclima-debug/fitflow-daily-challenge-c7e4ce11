@@ -88,7 +88,40 @@ export type VisualReport = {
   evolution: string | null;
   range_low: number | null;
   range_high: number | null;
+  /** Fields below exist only on reports made with the visual-estimate prompt. */
+  apparent_minor?: boolean;
+  abdominal_region?: string;
+  overall?: string;
+  central?: number | null;
+  confidence?: Confidence;
+  sex?: Sex;
 };
+export type Confidence = "baixo" | "moderado" | "alto";
+
+/** Simplified visual reference bands (upper bound exclusive). Not clinical classes or ideal values. */
+export const VISUAL_BANDS: Record<Sex, { below: number; label: string; desc: string }[]> = {
+  male: [
+    { below: 15, label: "Até 14%", desc: "Maior definição muscular" },
+    { below: 21, label: "15% a 20%", desc: "Definição moderada" },
+    { below: 30, label: "21% a 29%", desc: "Menor definição muscular e maior gordura aparente" },
+    { below: Infinity, label: "30% ou mais", desc: "Maior acúmulo de gordura corporal aparente" },
+  ],
+  female: [
+    { below: 20, label: "Até 19%", desc: "Maior definição muscular" },
+    { below: 25, label: "20% a 24%", desc: "Definição moderada" },
+    { below: 35, label: "25% a 34%", desc: "Menor definição muscular e maior gordura aparente" },
+    { below: Infinity, label: "35% ou mais", desc: "Maior acúmulo de gordura corporal aparente" },
+  ],
+};
+export function visualBandIndex(sex: Sex, pct: number) { return VISUAL_BANDS[sex].findIndex((b) => pct < b.below); }
+
+/** Central guess of a photo-only range: kept inside the range, defaults to its middle. */
+export function centralOf(range: { low: number; high: number }, central: number | null | undefined) {
+  const c = central != null && Number.isFinite(central) ? central : (range.low + range.high) / 2;
+  return Math.round(Math.min(Math.max(c, range.low), range.high));
+}
+
+export const VISUAL_WARNING = "IMPORTANTE: Este resultado é apenas uma SUPOSIÇÃO baseada na análise visual da fotografia. Não representa uma medição real do percentual de gordura corporal. A iluminação, postura, ângulo da câmera, retenção de líquidos e desenvolvimento muscular podem alterar significativamente a percepção visual. Para obter um resultado mais preciso, recomenda-se realizar uma avaliação física com bioimpedância ou outros métodos apropriados.";
 
 /** Keeps a photo-only exploratory range only when plausible and wide enough to not fake precision (≥4 points). */
 export function sanitizeRange(low: number | null, high: number | null) {

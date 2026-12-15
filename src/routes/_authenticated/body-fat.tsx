@@ -124,7 +124,7 @@ function BodyFatPage() {
           <SheetHeader><SheetTitle>{open ? KIND_LABEL[open] : ""}</SheetTitle></SheetHeader>
           {open === "formula" && <FormulaForm profile={profile} onDone={() => setOpen(null)} />}
           {open === "bioimpedance" && <BioForm onDone={() => setOpen(null)} />}
-          {open === "visual" && <VisualForm consented={!!profile?.body_consent_at} onDone={() => setOpen(null)} />}
+          {open === "visual" && <VisualForm consented={!!profile?.body_consent_at} profileSex={(profile?.sex as Sex | null) ?? null} onDone={() => setOpen(null)} />}
         </SheetContent>
       </Sheet>
     </AppShell>
@@ -231,7 +231,9 @@ function BioForm({ onDone }: { onDone: () => void }) {
 
 const poses: { key: PhotoPose; label: string }[] = [{ key: "front", label: "Frente" }, { key: "side", label: "Lado" }, { key: "back", label: "Costas" }];
 
-function VisualForm({ consented, onDone }: { consented: boolean; onDone: () => void }) {
+function VisualForm({ consented, profileSex, onDone }: { consented: boolean; profileSex: Sex | null; onDone: () => void }) {
+  const [sex, setSex] = useState<Sex | null>(profileSex);
+  const [adult, setAdult] = useState(false);
   const [files, setFiles] = useState<Partial<Record<PhotoPose, File>>>({});
   const [store, setStore] = useState(consented);
   const [aiOk, setAiOk] = useState(false);
@@ -239,16 +241,19 @@ function VisualForm({ consented, onDone }: { consented: boolean; onDone: () => v
   const done = useSaved(onDone, "Análise visual salva");
   const save = useMutation({
     mutationFn: async () => {
+      if (!sex) throw new Error("Escolha a referência masculina ou feminina.");
+      if (!adult) throw new Error("A estimativa por foto é só para maiores de 18 anos.");
       if (!store || !aiOk) throw new Error("consent");
       if (!consented) await updateProfile({ body_consent_at: new Date().toISOString() });
       const up: Partial<Record<PhotoPose, string>> = {};
       for (const p of poses) { const f = files[p.key]; if (f) up[p.key] = await uploadPhoto(f, p.key); }
-      const res = await runAI({ data: { mode: "visual", photos: Object.values(up) } });
+      const res = await runAI({ data: { mode: "visual", photos: Object.values(up), sex } });
       if (!res.text) throw new Error(res.error ?? "ai");
       await createBodyFat({
-        kind: "visual", method: "Análise visual qualitativa por IA (sem percentual)", ai_analysis: res.text,
+        kind: "visual", method: "Estimativa visual por IA a partir de fotos (suposição, não é medição)", ai_analysis: res.text, sex,
+        ai_report: res.report, visual_range_low: res.report?.range_low ?? null, visual_range_high: res.report?.range_high ?? null,
         photo_front: up.front ?? null, photo_side: up.side ?? null, photo_back: up.back ?? null,
-        reliability: "Fotos comuns não medem gordura corporal: baixa confiança. Qualquer faixa mostrada é exploratória e não validada.",
+        reliability: "Fotos comuns não medem gordura corporal. A faixa mostrada é uma suposição visual, não validada.",
       });
     },
     onSuccess: done,
@@ -257,7 +262,13 @@ function VisualForm({ consented, onDone }: { consented: boolean; onDone: () => v
   const n = Object.keys(files).length;
   return (
     <div className="space-y-4 px-4 pb-6">
-      <p className="text-xs text-muted-foreground">A IA descreve o que é visível e pode sugerir uma faixa exploratória, não validada. Foto não mede percentual de gordura.</p>
+      <p className="text-xs text-muted-foreground">A IA compara o que é visível nas fotos com uma referência visual e sugere uma faixa aproximada. É uma suposição: foto não mede percentual de gordura.</p>
+      <div>
+        <p className="mb-1 text-xs font-medium">Referência visual</p>
+        <div className="grid grid-cols-2 gap-1 rounded-full bg-surface p-1">
+          {(["male", "female"] as const).map((s) => <button type="button" key={s} aria-pressed={sex === s} onClick={() => setSex(s)} className={`rounded-full py-2 text-xs font-medium ${sex === s ? "bg-primary text-primary-foreground" : ""}`}>{s === "male" ? "Masculina" : "Feminina"}</button>)}
+        </div>
+      </div>
       <div className="grid grid-cols-3 gap-2">
         {poses.map((p) => (
           <label key={p.key} className="flex aspect-[3/4] cursor-pointer flex-col items-center justify-center gap-1 overflow-hidden rounded-xl border-2 border-dashed border-border bg-background text-xs font-medium">
@@ -270,7 +281,9 @@ function VisualForm({ consented, onDone }: { consented: boolean; onDone: () => v
         <span><ShieldCheck className="mr-1 inline size-3.5 text-primary" />Autorizo guardar minhas fotos corporais em área privada. Posso excluí-las quando quiser.</span></label>}
       <label className="flex items-start gap-2 text-xs"><input type="checkbox" checked={aiOk} onChange={(e) => setAiOk(e.target.checked)} className="mt-0.5" />
         <span><ShieldCheck className="mr-1 inline size-3.5 text-primary" />Autorizo enviar estas fotos para análise por inteligência artificial, só para gerar esta descrição.</span></label>
-      <button onClick={() => save.mutate()} disabled={n === 0 || save.isPending} className="flex w-full items-center justify-center gap-2 rounded-full bg-primary py-3 font-semibold text-primary-foreground disabled:opacity-50">
+      <label className="flex items-start gap-2 text-xs"><input type="checkbox" checked={adult} onChange={(e) => setAdult(e.target.checked)} className="mt-0.5" />
+        <span>Tenho 18 anos ou mais.</span></label>
+      <button onClick={() => save.mutate()} disabled={n === 0 || !sex || save.isPending} className="flex w-full items-center justify-center gap-2 rounded-full bg-primary py-3 font-semibold text-primary-foreground disabled:opacity-50">
         {save.isPending ? <><Loader2 className="size-4 animate-spin" /> Analisando…</> : <><Plus className="size-4" /> Analisar e salvar</>}</button>
     </div>
   );
